@@ -256,6 +256,10 @@ class DynamicClient extends AbstractClient
      * @throws \Smithy\Core\Shape\Exception\InvalidShapeValueException When input is invalid.
      * @throws \LogicException When the operation uses unsupported streaming or
      *                         returns an invalid output.
+     * @throws \Smithy\Core\Shape\Exception\DocumentException When the service
+     *                         returns a modeled error.
+     * @throws \Smithy\Core\Exception\ApiException When the service returns an
+     *                         unmodeled error.
      */
     public function call(
         string $operationName,

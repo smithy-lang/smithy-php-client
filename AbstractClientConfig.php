@@ -39,7 +39,7 @@ use Smithy\Client\Retry\StandardRetryStrategy;
 use Smithy\Core\Endpoint\Endpoint;
 use Smithy\Core\Transport\TransportInterface;
 use Smithy\Core\Shape\ServiceInterface;
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 
 /**
  * Immutable configuration for a {@see ClientInterface}.
@@ -84,7 +84,7 @@ abstract class AbstractClientConfig
 
     public readonly ProtocolResolverInterface $protocolResolver;
 
-    public readonly ?ProtocolInterface $protocol;
+    public readonly ?ClientProtocolInterface $protocol;
 
     public readonly ?string $protocolId;
 
@@ -98,7 +98,7 @@ abstract class AbstractClientConfig
      *                                     messages.
      * @param EndpointResolverInterface|null $endpointResolver Resolves the
      *        endpoint once per operation execution. Set this or `$endpoint`.
-     * @param ProtocolInterface|class-string<ProtocolInterface>|null $protocol
+     * @param ClientProtocolInterface|class-string<ClientProtocolInterface>|null $protocol
      *     Explicit protocol override. A class name selects that protocol and
      *     builds it from the service, so the caller needs no service details.
      * @param ProtocolResolverInterface|null $protocolResolver Selects a
@@ -140,7 +140,7 @@ abstract class AbstractClientConfig
     public function __construct(
         TransportInterface $transport,
         ?EndpointResolverInterface $endpointResolver = null,
-        ProtocolInterface|string|null $protocol = null,
+        ClientProtocolInterface|string|null $protocol = null,
         ?ProtocolResolverInterface $protocolResolver = null,
         ?string $protocolId = null,
         InterceptorChain $interceptors = new InterceptorChain(),
@@ -389,13 +389,13 @@ abstract class AbstractClientConfig
     ): array
     {
         $resolver = $protocolResolver ?? ProtocolResolver::defaults();
-        $id = \is_subclass_of($class, ProtocolInterface::class)
+        $id = \is_subclass_of($class, ClientProtocolInterface::class)
             && \defined("{$class}::ID")
             ? \constant("{$class}::ID")
             : null;
         if (!\is_string($id) || !$resolver instanceof ProtocolResolver) {
             throw new \InvalidArgumentException(
-                'A protocol class must implement ProtocolInterface, declare '
+                'A protocol class must implement ClientProtocolInterface, declare '
                 . 'an ID constant and be used with a ProtocolResolver.'
             );
         }
@@ -505,7 +505,7 @@ abstract class AbstractClientConfig
     /**
      * Create a config with the protocol replaced.
      */
-    public function withProtocol(ProtocolInterface $protocol): static
+    public function withProtocol(ClientProtocolInterface $protocol): static
     {
         $config = $this->copyWith([
             'protocol' => $protocol,
@@ -562,7 +562,7 @@ abstract class AbstractClientConfig
     /**
      * Return the selected protocol.
      */
-    public function getProtocol(): ProtocolInterface
+    public function getProtocol(): ClientProtocolInterface
     {
         return $this->protocol ?? throw new \LogicException(
             'Client protocol has not been resolved.'
@@ -572,7 +572,7 @@ abstract class AbstractClientConfig
     /**
      * Return registered protocol classes modeled by the configured service.
      *
-     * @return array<string, class-string<ProtocolInterface>>
+     * @return array<string, class-string<ClientProtocolInterface>>
      */
     public function getApplicableProtocols(): array
     {
@@ -591,7 +591,7 @@ abstract class AbstractClientConfig
     /**
      * Return every registered protocol class, keyed by protocol shape ID.
      *
-     * @return array<string, class-string<ProtocolInterface>>
+     * @return array<string, class-string<ClientProtocolInterface>>
      */
     public function getRegisteredProtocols(): array
     {

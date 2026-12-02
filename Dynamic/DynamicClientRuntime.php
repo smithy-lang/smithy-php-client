@@ -13,7 +13,7 @@ use Smithy\Auth\AuthSchemeInterface;
 use Smithy\Client\Endpoint\Bytecode\RulesFunctionInterface;
 use Smithy\Client\Protocol\ProtocolResolver;
 use Smithy\Core\Serde\SchemaTraitRegistry;
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 
 /**
  * Runtime implementations available to dynamic clients.
@@ -31,7 +31,7 @@ final class DynamicClientRuntime
     private readonly array $errorDiscriminatorTraits;
 
     /**
-     * @param array<string, class-string<ProtocolInterface>> $protocols
+     * @param array<string, class-string<ClientProtocolInterface>> $protocols
      * @param list<AuthSchemeInterface> $authSchemes
      * @param array<string, RulesFunctionInterface> $endpointFunctions
      * @param array<string, string> $endpointAuthSchemeIds
@@ -106,7 +106,7 @@ final class DynamicClientRuntime
     /**
      * Return protocol classes keyed by protocol shape ID.
      *
-     * @return array<string, class-string<ProtocolInterface>>
+     * @return array<string, class-string<ClientProtocolInterface>>
      */
     public function getProtocols(): array
     {

@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace Smithy\Client\Protocol;
 
 use Smithy\Core\Shape\ServiceInterface;
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 
 /**
  * Select a protocol implementation from runtime service metadata.
@@ -23,20 +23,20 @@ interface ProtocolResolverInterface
     public function resolveProtocol(
         ServiceInterface $service,
         ?string $protocolId = null,
-        ?ProtocolInterface $protocol = null
-    ): ProtocolInterface;
+        ?ClientProtocolInterface $protocol = null
+    ): ClientProtocolInterface;
 
     /**
      * Return every registered protocol class, keyed by protocol shape ID.
      *
-     * @return array<string, class-string<ProtocolInterface>>
+     * @return array<string, class-string<ClientProtocolInterface>>
      */
     public function getProtocols(): array;
 
     /**
      * Return registered protocol classes modeled by the service.
      *
-     * @return array<string, class-string<ProtocolInterface>>
+     * @return array<string, class-string<ClientProtocolInterface>>
      */
     public function getApplicableProtocols(ServiceInterface $service): array;
 }

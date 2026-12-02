@@ -120,12 +120,12 @@ This example switches the protocol for the current call:
 use Smithy\Client\AbstractClientConfig;
 use Smithy\Client\Interceptor\AbstractInterceptor;
 use Smithy\Client\Interceptor\CallContext;
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 
 final class ProtocolOverrideInterceptor extends AbstractInterceptor
 {
     public function __construct(
-        private readonly ProtocolInterface $protocol
+        private readonly ClientProtocolInterface $protocol
     ) {}
 
     public function modifyBeforeCall(CallContext $ctx): AbstractClientConfig

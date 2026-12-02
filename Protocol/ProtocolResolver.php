@@ -11,9 +11,9 @@ namespace Smithy\Client\Protocol;
 
 use Smithy\Core\Shape\ServiceInterface;
 use Smithy\Protocol\{
-    ProtocolInterface,
-    RpcV2\RpcV2CborProtocol,
-    RpcV2\RpcV2JsonProtocol
+    ClientProtocolInterface,
+    RpcV2\RpcV2CborClientProtocol,
+    RpcV2\RpcV2JsonClientProtocol
 };
 
 /**
@@ -26,13 +26,13 @@ final class ProtocolResolver implements ProtocolResolverInterface
 {
     private static ?self $defaults = null;
 
-    /** @var array<string, class-string<ProtocolInterface>> */
+    /** @var array<string, class-string<ClientProtocolInterface>> */
     private readonly array $protocols;
     /** @var list<string> */
     private readonly array $preference;
 
     /**
-     * @param array<string, class-string<ProtocolInterface>> $protocols
+     * @param array<string, class-string<ClientProtocolInterface>> $protocols
      *     Protocol classes keyed by protocol shape ID.
      * @param list<string> $preference
      */
@@ -62,8 +62,8 @@ final class ProtocolResolver implements ProtocolResolverInterface
     public static function createDefaults(): self
     {
         return new self([
-            RpcV2CborProtocol::ID => RpcV2CborProtocol::class,
-            RpcV2JsonProtocol::ID => RpcV2JsonProtocol::class
+            RpcV2CborClientProtocol::ID => RpcV2CborClientProtocol::class,
+            RpcV2JsonClientProtocol::ID => RpcV2JsonClientProtocol::class
         ]);
     }
 
@@ -91,8 +91,8 @@ final class ProtocolResolver implements ProtocolResolverInterface
     public function resolveProtocol(
         ServiceInterface $service,
         ?string $protocolId = null,
-        ?ProtocolInterface $protocol = null
-    ): ProtocolInterface
+        ?ClientProtocolInterface $protocol = null
+    ): ClientProtocolInterface
     {
         if ($protocol !== null) {
             $resolvedId = $protocol->getId();
@@ -167,13 +167,13 @@ final class ProtocolResolver implements ProtocolResolverInterface
     }
 
     /**
-     * @param class-string<ProtocolInterface> $class
+     * @param class-string<ClientProtocolInterface> $class
      */
     private static function instantiate(
         ServiceInterface $service,
         string $protocolId,
         string $class
-    ): ProtocolInterface
+    ): ClientProtocolInterface
     {
         $protocol = new $class($service);
         if ($protocol->getId() !== $protocolId) {
@@ -227,7 +227,7 @@ final class ProtocolResolver implements ProtocolResolverInterface
     /**
      * @param array<mixed> $protocols
      *
-     * @return array<string, class-string<ProtocolInterface>>
+     * @return array<string, class-string<ClientProtocolInterface>>
      */
     private static function validateProtocols(array $protocols): array
     {
@@ -235,11 +235,11 @@ final class ProtocolResolver implements ProtocolResolverInterface
             if (!\is_string($protocolId)
                 || $protocolId === ''
                 || !\is_string($class)
-                || !\is_subclass_of($class, ProtocolInterface::class)
+                || !\is_subclass_of($class, ClientProtocolInterface::class)
             ) {
                 throw new \InvalidArgumentException(
                     'Protocol mappings must contain protocol shape IDs '
-                    . 'mapped to ProtocolInterface class names.'
+                    . 'mapped to ClientProtocolInterface class names.'
                 );
             }
         }

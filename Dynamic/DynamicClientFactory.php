@@ -24,7 +24,7 @@ use Smithy\Client\Retry\RetryStrategyInterface;
 use Smithy\Core\Transport\TransportInterface;
 use Smithy\Core\Model\SmithyModel;
 use Smithy\Http\Client\HttpClientInterface;
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 
 /**
  * Resolve runtime dependencies and construct a dynamic client.
@@ -43,8 +43,8 @@ final class DynamicClientFactory
      * @template T of DynamicClient
      *
      * @param SmithyModel|string $model Runtime model or JSON AST path.
-     * @param ProtocolInterface|class-string<ProtocolInterface>|null $protocol
-     * @param array<string, class-string<ProtocolInterface>> $protocols
+     * @param ClientProtocolInterface|class-string<ClientProtocolInterface>|null $protocol
+     * @param array<string, class-string<ClientProtocolInterface>> $protocols
      *     Protocol classes keyed by protocol shape ID.
      * @param list<string> $protocolPreference
      * @param list<AuthSchemeInterface> $supportedAuthSchemes
@@ -65,7 +65,7 @@ final class DynamicClientFactory
         DynamicClientRuntime $runtime,
         ?string $serviceId = null,
         ?string $protocolId = null,
-        ProtocolInterface|string|null $protocol = null,
+        ClientProtocolInterface|string|null $protocol = null,
         array $protocols = [],
         ?HttpClientInterface $httpClient = null,
         ?TransportInterface $transport = null,
@@ -107,7 +107,7 @@ final class DynamicClientFactory
         $endpointFunctions = $runtime->getEndpointFunctions();
         $endpointAuthSchemeIds = $runtime->getEndpointAuthSchemeIds();
 
-        if ($protocol instanceof ProtocolInterface
+        if ($protocol instanceof ClientProtocolInterface
             && $protocolId !== null
             && $protocol->getId() !== $protocolId
         ) {

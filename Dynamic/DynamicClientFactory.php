@@ -43,7 +43,9 @@ final class DynamicClientFactory
      * @template T of DynamicClient
      *
      * @param SmithyModel|string $model Runtime model or JSON AST path.
-     * @param array<string, ProtocolInterface> $protocols
+     * @param ProtocolInterface|class-string<ProtocolInterface>|null $protocol
+     * @param array<string, class-string<ProtocolInterface>> $protocols
+     *     Protocol classes keyed by protocol shape ID.
      * @param list<string> $protocolPreference
      * @param list<AuthSchemeInterface> $supportedAuthSchemes
      * @param list<string>|null $authSchemePreference
@@ -63,7 +65,7 @@ final class DynamicClientFactory
         DynamicClientRuntime $runtime,
         ?string $serviceId = null,
         ?string $protocolId = null,
-        ?ProtocolInterface $protocol = null,
+        ProtocolInterface|string|null $protocol = null,
         array $protocols = [],
         ?HttpClientInterface $httpClient = null,
         ?TransportInterface $transport = null,
@@ -105,7 +107,7 @@ final class DynamicClientFactory
         $endpointFunctions = $runtime->getEndpointFunctions();
         $endpointAuthSchemeIds = $runtime->getEndpointAuthSchemeIds();
 
-        if ($protocol !== null
+        if ($protocol instanceof ProtocolInterface
             && $protocolId !== null
             && $protocol->getId() !== $protocolId
         ) {

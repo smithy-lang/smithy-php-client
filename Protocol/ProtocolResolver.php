@@ -18,18 +18,22 @@ use Smithy\Protocol\{
 
 /**
  * Resolve modeled protocols in deterministic preference order.
+ *
+ * The resolver registers protocol classes and builds the chosen one for the
+ * service with `new $class($service)`.
  */
 final class ProtocolResolver implements ProtocolResolverInterface
 {
     private static ?self $defaults = null;
 
-    /** @var array<string, ProtocolInterface> */
+    /** @var array<string, class-string<ProtocolInterface>> */
     private readonly array $protocols;
     /** @var list<string> */
     private readonly array $preference;
 
     /**
-     * @param array<string, ProtocolInterface> $protocols
+     * @param array<string, class-string<ProtocolInterface>> $protocols
+     *     Protocol classes keyed by protocol shape ID.
      * @param list<string> $preference
      */
     public function __construct(
@@ -44,9 +48,8 @@ final class ProtocolResolver implements ProtocolResolverInterface
     /**
      * Return the shared resolver for protocols included with the runtime.
      *
-     * Protocols cache per-operation state, so share this resolver only among
-     * clients with a fixed set of operations. Use {@see createDefaults()} for
-     * clients that create operations at runtime.
+     * Each client builds its own protocol instance, so clients can share this
+     * resolver.
      */
     public static function defaults(): self
     {
@@ -54,13 +57,13 @@ final class ProtocolResolver implements ProtocolResolverInterface
     }
 
     /**
-     * Create a resolver with new instances of the included protocols.
+     * Create a resolver for the protocols included with the runtime.
      */
     public static function createDefaults(): self
     {
         return new self([
-            RpcV2CborProtocol::ID => new RpcV2CborProtocol(),
-            RpcV2JsonProtocol::ID => new RpcV2JsonProtocol()
+            RpcV2CborProtocol::ID => RpcV2CborProtocol::class,
+            RpcV2JsonProtocol::ID => RpcV2JsonProtocol::class
         ]);
     }
 
@@ -105,8 +108,8 @@ final class ProtocolResolver implements ProtocolResolverInterface
         }
 
         if ($protocolId !== null) {
-            $protocol = $this->protocols[$protocolId] ?? null;
-            if ($protocol === null) {
+            $class = $this->protocols[$protocolId] ?? null;
+            if ($class === null) {
                 throw new \RuntimeException(
                     'No runtime implementation is available for protocol '
                     . "{$protocolId}."
@@ -114,12 +117,16 @@ final class ProtocolResolver implements ProtocolResolverInterface
             }
             $this->assertModeled($service, $protocolId);
 
-            return $protocol;
+            return self::instantiate($service, $protocolId, $class);
         }
 
         $applicable = $this->getApplicableProtocols($service);
         if ($applicable !== []) {
-            return \reset($applicable);
+            return self::instantiate(
+                $service,
+                \array_key_first($applicable),
+                \reset($applicable)
+            );
         }
 
         $traits = \array_keys($service->getSchema()->getTraitsById());
@@ -157,6 +164,26 @@ final class ProtocolResolver implements ProtocolResolverInterface
         }
 
         return $applicable;
+    }
+
+    /**
+     * @param class-string<ProtocolInterface> $class
+     */
+    private static function instantiate(
+        ServiceInterface $service,
+        string $protocolId,
+        string $class
+    ): ProtocolInterface
+    {
+        $protocol = new $class($service);
+        if ($protocol->getId() !== $protocolId) {
+            throw new \InvalidArgumentException(
+                "Protocol implementation {$protocol->getId()} does not match "
+                . "registered protocol {$protocolId}."
+            );
+        }
+
+        return $protocol;
     }
 
     /**
@@ -200,19 +227,19 @@ final class ProtocolResolver implements ProtocolResolverInterface
     /**
      * @param array<mixed> $protocols
      *
-     * @return array<string, ProtocolInterface>
+     * @return array<string, class-string<ProtocolInterface>>
      */
     private static function validateProtocols(array $protocols): array
     {
-        foreach ($protocols as $protocolId => $protocol) {
+        foreach ($protocols as $protocolId => $class) {
             if (!\is_string($protocolId)
                 || $protocolId === ''
-                || !$protocol instanceof ProtocolInterface
-                || $protocol->getId() !== $protocolId
+                || !\is_string($class)
+                || !\is_subclass_of($class, ProtocolInterface::class)
             ) {
                 throw new \InvalidArgumentException(
                     'Protocol mappings must contain protocol shape IDs '
-                    . 'mapped to matching ProtocolInterface instances.'
+                    . 'mapped to ProtocolInterface class names.'
                 );
             }
         }

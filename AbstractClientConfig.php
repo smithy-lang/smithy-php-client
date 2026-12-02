@@ -84,6 +84,10 @@ abstract class AbstractClientConfig
 
     public readonly ProtocolResolverInterface $protocolResolver;
 
+    public readonly ?ProtocolInterface $protocol;
+
+    public readonly ?string $protocolId;
+
     public readonly EndpointResolverInterface $endpointResolver;
 
     /** @var array<string, mixed> */
@@ -94,7 +98,9 @@ abstract class AbstractClientConfig
      *                                     messages.
      * @param EndpointResolverInterface|null $endpointResolver Resolves the
      *        endpoint once per operation execution. Set this or `$endpoint`.
-     * @param ProtocolInterface|null $protocol Explicit protocol override.
+     * @param ProtocolInterface|class-string<ProtocolInterface>|null $protocol
+     *     Explicit protocol override. A class name selects that protocol and
+     *     builds it from the service, so the caller needs no service details.
      * @param ProtocolResolverInterface|null $protocolResolver Selects a
      *     modeled protocol when no explicit implementation is configured.
      * @param string|null $protocolId Explicit modeled protocol shape ID.
@@ -134,9 +140,9 @@ abstract class AbstractClientConfig
     public function __construct(
         TransportInterface $transport,
         ?EndpointResolverInterface $endpointResolver = null,
-        public readonly ?ProtocolInterface $protocol = null,
+        ProtocolInterface|string|null $protocol = null,
         ?ProtocolResolverInterface $protocolResolver = null,
-        public readonly ?string $protocolId = null,
+        ?string $protocolId = null,
         InterceptorChain $interceptors = new InterceptorChain(),
         array $supportedAuthSchemes = [],
         ?AuthSchemeResolverInterface $authSchemeResolver = null,
@@ -160,6 +166,16 @@ abstract class AbstractClientConfig
                 'Protocol ID must be a non-empty shape ID.'
             );
         }
+        if (\is_string($protocol)) {
+            [$protocolResolver, $protocolId] = self::selectProtocolClass(
+                $protocol,
+                $protocolId,
+                $protocolResolver
+            );
+            $protocol = null;
+        }
+        $this->protocol = $protocol;
+        $this->protocolId = $protocolId;
         if ($protocol !== null
             && $protocolId !== null
             && $protocol->getId() !== $protocolId
@@ -362,6 +378,38 @@ abstract class AbstractClientConfig
     }
 
     /**
+     * Register `$class` and select it by its protocol ID.
+     *
+     * @return array{0: ProtocolResolverInterface, 1: string}
+     */
+    private static function selectProtocolClass(
+        string $class,
+        ?string $protocolId,
+        ?ProtocolResolverInterface $protocolResolver
+    ): array
+    {
+        $resolver = $protocolResolver ?? ProtocolResolver::defaults();
+        $id = \is_subclass_of($class, ProtocolInterface::class)
+            && \defined("{$class}::ID")
+            ? \constant("{$class}::ID")
+            : null;
+        if (!\is_string($id) || !$resolver instanceof ProtocolResolver) {
+            throw new \InvalidArgumentException(
+                'A protocol class must implement ProtocolInterface, declare '
+                . 'an ID constant and be used with a ProtocolResolver.'
+            );
+        }
+        if ($protocolId !== null && $protocolId !== $id) {
+            throw new \InvalidArgumentException(
+                "Protocol implementation {$id} does not match configured "
+                . "protocol {$protocolId}."
+            );
+        }
+
+        return [$resolver->merge(new ProtocolResolver([$id => $class])), $id];
+    }
+
+    /**
      * Resolve the configured protocol from the attached service schema.
      *
      * @internal Called while constructing a client.
@@ -522,9 +570,9 @@ abstract class AbstractClientConfig
     }
 
     /**
-     * Return registered protocols modeled by the configured service.
+     * Return registered protocol classes modeled by the configured service.
      *
-     * @return array<string, ProtocolInterface>
+     * @return array<string, class-string<ProtocolInterface>>
      */
     public function getApplicableProtocols(): array
     {
@@ -541,9 +589,9 @@ abstract class AbstractClientConfig
     }
 
     /**
-     * Return every registered protocol implementation.
+     * Return every registered protocol class, keyed by protocol shape ID.
      *
-     * @return array<string, ProtocolInterface>
+     * @return array<string, class-string<ProtocolInterface>>
      */
     public function getRegisteredProtocols(): array
     {

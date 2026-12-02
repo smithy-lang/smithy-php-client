@@ -129,7 +129,9 @@ class DynamicClient extends AbstractClient
      * Create a dynamic client from a runtime model or JSON AST path.
      *
      * @param SmithyModel|string $model Runtime model or JSON AST path.
-     * @param array<string, ProtocolInterface> $protocols
+     * @param ProtocolInterface|class-string<ProtocolInterface>|null $protocol
+     * @param array<string, class-string<ProtocolInterface>> $protocols
+     *     Protocol classes keyed by protocol shape ID.
      * @param list<string> $protocolPreference
      * @param list<AuthSchemeInterface> $supportedAuthSchemes
      * @param list<string>|null $authSchemePreference
@@ -142,7 +144,7 @@ class DynamicClient extends AbstractClient
         SmithyModel|string $model,
         ?string $serviceId = null,
         ?string $protocolId = null,
-        ?ProtocolInterface $protocol = null,
+        ProtocolInterface|string|null $protocol = null,
         array $protocols = [],
         ?HttpClientInterface $httpClient = null,
         ?TransportInterface $transport = null,
@@ -195,6 +197,7 @@ class DynamicClient extends AbstractClient
      * Dynamic client subclasses may override this to supply a specialized
      * configuration while retaining the shared client factory.
      *
+     * @param ProtocolInterface|class-string<ProtocolInterface>|null $protocol
      * @param list<AuthSchemeInterface> $supportedAuthSchemes
      * @param list<string>|null $authSchemePreference
      * @param array<string, mixed> $context
@@ -205,7 +208,7 @@ class DynamicClient extends AbstractClient
         SmithyModel $model,
         string $serviceId,
         ?string $protocolId,
-        ?ProtocolInterface $protocol,
+        ProtocolInterface|string|null $protocol,
         ProtocolResolverInterface $protocolResolver,
         ?HttpClientInterface $httpClient,
         ?TransportInterface $transport,

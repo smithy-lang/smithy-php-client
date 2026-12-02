@@ -27,16 +27,16 @@ interface ProtocolResolverInterface
     ): ProtocolInterface;
 
     /**
-     * Return every registered protocol implementation.
+     * Return every registered protocol class, keyed by protocol shape ID.
      *
-     * @return array<string, ProtocolInterface>
+     * @return array<string, class-string<ProtocolInterface>>
      */
     public function getProtocols(): array;
 
     /**
-     * Return registered protocols modeled by the service.
+     * Return registered protocol classes modeled by the service.
      *
-     * @return array<string, ProtocolInterface>
+     * @return array<string, class-string<ProtocolInterface>>
      */
     public function getApplicableProtocols(ServiceInterface $service): array;
 }

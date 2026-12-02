@@ -31,7 +31,7 @@ final class DynamicClientRuntime
     private readonly array $errorDiscriminatorTraits;
 
     /**
-     * @param array<string, ProtocolInterface> $protocols
+     * @param array<string, class-string<ProtocolInterface>> $protocols
      * @param list<AuthSchemeInterface> $authSchemes
      * @param array<string, RulesFunctionInterface> $endpointFunctions
      * @param array<string, string> $endpointAuthSchemeIds
@@ -104,9 +104,9 @@ final class DynamicClientRuntime
     }
 
     /**
-     * Return protocol implementations keyed by protocol shape ID.
+     * Return protocol classes keyed by protocol shape ID.
      *
-     * @return array<string, ProtocolInterface>
+     * @return array<string, class-string<ProtocolInterface>>
      */
     public function getProtocols(): array
     {

@@ -16,6 +16,7 @@ use Smithy\Auth\IdentityResolversInterface;
 use Smithy\Auth\NoAuthScheme;
 use Smithy\Client\Auth\AuthSchemeResolver;
 use Smithy\Client\Auth\AuthSchemeResolverInterface;
+use Smithy\Client\Config\ConfigSources;
 use Smithy\Client\Endpoint\{
     EndpointResolverInterface,
     StaticEndpointResolver
@@ -58,8 +59,8 @@ abstract class AbstractClientConfig
 {
     private readonly PluginState $pluginState;
 
-    /** @var array<string, bool> Keyed by {@see ExplicitClientConfigField} value. */
-    private readonly array $explicitFields;
+    /** @var array<string, ConfigSources> */
+    private readonly array $configSources;
 
     public readonly InterceptorChain $interceptorChain;
 
@@ -125,11 +126,12 @@ abstract class AbstractClientConfig
      *                      interceptor state or forward-compatible fields.
      * @param ServiceInterface|null $service Runtime service metadata.
      * @param PluginState|null $pluginState Internal plugin application state.
-     * @param bool|null $protocolIsExplicit Internal protocol provenance.
-     *                  Takes precedence over `$explicitFields['protocol']`.
-     * @param array<string, bool>|null $explicitFields Internal provenance
-     *        map threaded through {@see copyWith()}. Fields absent from
-     *        the map are explicit when their argument is non-null.
+     * @param array<string, ConfigSources>|null $configSources Internal
+     *        source map threaded through {@see copyWith()}. `protocol`,
+     *        `protocolResolver`, `authSchemeResolver` and `retryStrategy`
+     *        absent from the map record {@see ConfigSources::Code} when
+     *        their argument is non-null and {@see ConfigSources::Default}
+     *        otherwise.
      * @param string|null $endpoint Endpoint URL for every operation, wrapped
      *        in a {@see StaticEndpointResolver}. Set this or
      *        `$endpointResolver`.
@@ -152,8 +154,7 @@ abstract class AbstractClientConfig
         array $authSchemePreference = [],
         public readonly ?ServiceInterface $service = null,
         ?PluginState $pluginState = null,
-        ?bool $protocolIsExplicit = null,
-        ?array $explicitFields = null,
+        ?array $configSources = null,
         ?IdentityResolversInterface $identityResolvers = null,
         ?string $endpoint = null
     ) {
@@ -198,22 +199,18 @@ abstract class AbstractClientConfig
         $this->transport = $transport;
         $this->protocolResolver =
             $protocolResolver ?? ProtocolResolver::defaults();
-        $explicitFields ??= [];
-        $fields = [];
-        foreach (ExplicitClientConfigField::cases() as $field) {
-            $fields[$field->value] = $explicitFields[$field->value]
-                ?? match ($field) {
-                    ExplicitClientConfigField::Protocol => $protocol,
-                    ExplicitClientConfigField::ProtocolResolver => $protocolResolver,
-                    ExplicitClientConfigField::AuthSchemeResolver =>
-                        $authSchemeResolver,
-                    ExplicitClientConfigField::RetryStrategy => $retryStrategy
-                } !== null;
+        $sources = $configSources ?? [];
+        foreach ([
+            'protocol' => $protocol,
+            'protocolResolver' => $protocolResolver,
+            'authSchemeResolver' => $authSchemeResolver,
+            'retryStrategy' => $retryStrategy
+        ] as $key => $value) {
+            $sources[$key] ??= $value !== null
+                ? ConfigSources::Code
+                : ConfigSources::Default;
         }
-        if ($protocolIsExplicit !== null) {
-            $fields[ExplicitClientConfigField::Protocol->value] = $protocolIsExplicit;
-        }
-        $this->explicitFields = $fields;
+        $this->configSources = $sources;
         $this->interceptorChain = $interceptors;
 
         $schemes = \array_values($supportedAuthSchemes);
@@ -434,7 +431,7 @@ abstract class AbstractClientConfig
 
         return $this->copyWith([
             'protocol' => $protocol,
-            'protocolIsExplicit' => false
+            'configSources' => ['protocol' => ConfigSources::Default]
         ]);
     }
 
@@ -509,8 +506,7 @@ abstract class AbstractClientConfig
     {
         $config = $this->copyWith([
             'protocol' => $protocol,
-            'protocolId' => $protocol->getId(),
-            'protocolIsExplicit' => true
+            'protocolId' => $protocol->getId()
         ]);
 
         return $config->service === null
@@ -532,7 +528,7 @@ abstract class AbstractClientConfig
         $config = $this->copyWith([
             'protocol' => null,
             'protocolId' => $protocolId,
-            'protocolIsExplicit' => false
+            'configSources' => ['protocol' => ConfigSources::Default]
         ]);
 
         return $config->service === null
@@ -736,39 +732,55 @@ abstract class AbstractClientConfig
     abstract protected function copyWith(array $overrides): static;
 
     /**
-     * Whether `$field` was set by the caller rather than filled by a default.
+     * Return where the effective value of `$key` came from.
      *
-     * A field is explicit when a non-null value was passed to the
-     * constructor or set through its own `withXxx()` method.
+     * Returns null for a key that is not tracked.
      */
-    public function isExplicit(ExplicitClientConfigField $field): bool
+    public function getConfigSource(string $key): ?ConfigSources
     {
-        return $this->explicitFields[$field->value];
+        return $this->configSources[$key] ?? null;
     }
 
     /**
-     * Provenance map for a copy built from `$overrides`.
+     * Return the source of every tracked setting, keyed by setting name.
      *
-     * Subclasses pass the result to their constructor as
-     * `explicitFields` so defaulted values stay defaulted in the copy.
+     * @return array<string, ConfigSources>
+     */
+    public function getConfigSources(): array
+    {
+        return $this->configSources;
+    }
+
+    /**
+     * Source map for a copy built from `$overrides`.
+     *
+     * Each tracked key with a non-null override records
+     * {@see ConfigSources::Code}. An override named `configSources` sets
+     * the listed keys to the given sources instead. Subclasses pass the
+     * result to their constructor as `configSources`.
      *
      * @param array<string, mixed> $overrides
      *
-     * @return array<string, bool>
+     * @return array<string, ConfigSources>
      */
-    protected function explicitFieldsFor(array $overrides): array
+    protected function configSourcesFor(array $overrides): array
     {
-        $fields = $this->explicitFields;
-        $protocol = ExplicitClientConfigField::Protocol->value;
-        $fields[$protocol] = $overrides['protocolIsExplicit']
-            ?? $fields[$protocol];
-        foreach (ExplicitClientConfigField::cases() as $field) {
-            if ($field->value !== $protocol && isset($overrides[$field->value])) {
-                $fields[$field->value] = true;
+        $sources = $this->configSources;
+        foreach ($sources as $key => $source) {
+            if (isset($overrides[$key])) {
+                $sources[$key] = ConfigSources::Code;
+            }
+        }
+        $given = $overrides['configSources'] ?? [];
+        if (\is_array($given)) {
+            foreach ($given as $key => $source) {
+                if ($source instanceof ConfigSources) {
+                    $sources[(string) $key] = $source;
+                }
             }
         }
 
-        return $fields;
+        return $sources;
     }
 
     /**
@@ -776,7 +788,7 @@ abstract class AbstractClientConfig
      */
     protected function hasExplicitProtocol(): bool
     {
-        return $this->explicitFields[ExplicitClientConfigField::Protocol->value];
+        return $this->configSources['protocol'] === ConfigSources::Code;
     }
 
     private function resolveWithPluginPredicate(

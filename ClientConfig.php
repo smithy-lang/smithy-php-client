@@ -38,7 +38,7 @@ class ClientConfig extends AbstractClientConfig
         $protocolId = \array_key_exists('protocolId', $overrides)
             ? $overrides['protocolId']
             : $this->protocolId;
-        $explicitFields = $this->explicitFieldsFor($overrides);
+        $configSources = $this->configSourcesFor($overrides);
         $transport = $overrides['transport'] ?? $this->transport;
         $endpointResolver =
             $overrides['endpointResolver'] ?? $this->endpointResolver;
@@ -73,7 +73,7 @@ class ClientConfig extends AbstractClientConfig
                 ?? $this->authSchemePreference,
             service: $service,
             pluginState: $pluginState,
-            explicitFields: $explicitFields,
+            configSources: $configSources,
             identityResolvers: $identityResolvers
         );
     }

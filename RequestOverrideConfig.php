@@ -23,6 +23,23 @@ use Smithy\Http\Client\HttpRequestOverride;
 
 /**
  * Configure per-request behavior outside modeled operation input.
+ *
+ * Build overrides with the typed constructor, or from `@`-prefixed operation
+ * input entries with `fromArray()`. Both produce the same configuration.
+ * Unset HTTP options keep the client's values. `fromArray()` also accepts a
+ * complete HttpRequestOptions for `@http`, which replaces the client's
+ * options whole.
+ *
+ * ```php
+ * $overrides = new RequestOverrideConfig(
+ *     http: new HttpRequestOverride(
+ *         headers: ['x-trace' => 'abc'],
+ *         timeout: 10.0
+ *     ),
+ *     maxAttempts: 3,
+ *     authSchemePreference: ['sigv4a', 'sigv4']
+ * );
+ * ```
  */
 final readonly class RequestOverrideConfig
 {
@@ -32,19 +49,59 @@ final readonly class RequestOverrideConfig
     public const AUTH = '@auth';
     public const PLUGINS = '@plugins';
 
+    public ?TransportRequestOverrideInterface $transportOverrides;
+    public ?int $maxAttempts;
+    /** @var list<string>|null */
+    public ?array $authSchemePreference;
+    public PluginCollection $plugins;
+
     /**
-     * @param TransportRequestOverrideInterface|null $transportOverrides
+     * Create typed per-request overrides. Every argument is optional.
+     *
+     * @param HttpRequestOverride|null $http HTTP headers and partial
+     *        options applied over the client's. Cannot be combined with
+     *        `$transport`.
+     * @param TransportRequestOverrideInterface|null $transport
      *        Transport-specific request behavior.
-     * @param int|null $maxAttempts Maximum attempts for this request.
-     * @param list<string>|null $authSchemePreference Auth scheme preference.
-     * @param PluginCollection $plugins Plugins applied only to this call.
+     * @param int|null $maxAttempts Maximum attempts for this request,
+     *        including the first attempt. Must be at least 1.
+     * @param list<string>|null $authSchemePreference Non-empty list of auth
+     *        scheme names in preference order. Duplicates are dropped.
+     * @param PluginCollection|null $plugins Plugins applied only to this
+     *        call.
+     *
+     * @throws \InvalidArgumentException If an argument is invalid.
      */
-    private function __construct(
-        public ?TransportRequestOverrideInterface $transportOverrides,
-        public ?int $maxAttempts,
-        public ?array $authSchemePreference,
-        public PluginCollection $plugins
-    ) {}
+    public function __construct(
+        ?HttpRequestOverride $http = null,
+        ?TransportRequestOverrideInterface $transport = null,
+        ?int $maxAttempts = null,
+        ?array $authSchemePreference = null,
+        ?PluginCollection $plugins = null
+    ) {
+        if ($http !== null && $transport !== null) {
+            throw new \InvalidArgumentException(
+                'http and transport cannot both be provided.'
+            );
+        }
+        if ($maxAttempts !== null && $maxAttempts < 1) {
+            throw new \InvalidArgumentException(
+                'maxAttempts must be at least 1.'
+            );
+        }
+
+        $this->transportOverrides = $http !== null
+            ? $http
+            : $transport;
+        $this->maxAttempts = $maxAttempts;
+        $this->authSchemePreference = $authSchemePreference !== null
+            ? self::authSchemePreference(
+                $authSchemePreference,
+                'authSchemePreference'
+            )
+            : null;
+        $this->plugins = $plugins ?? new PluginCollection();
+    }
 
     /**
      * Create overrides from `@`-prefixed operation input entries.
@@ -121,10 +178,10 @@ final readonly class RequestOverrideConfig
         $plugins = self::plugins($overrides[self::PLUGINS] ?? null);
 
         return new self(
-            $transportOverrides,
-            $maxAttempts,
-            $authSchemePreference,
-            $plugins
+            transport: $transportOverrides,
+            maxAttempts: $maxAttempts,
+            authSchemePreference: $authSchemePreference,
+            plugins: $plugins
         );
     }
 
@@ -134,10 +191,10 @@ final readonly class RequestOverrideConfig
     public function withPlugin(PluginInterface $plugin): self
     {
         return new self(
-            $this->transportOverrides,
-            $this->maxAttempts,
-            $this->authSchemePreference,
-            $this->plugins->add($plugin)
+            transport: $this->transportOverrides,
+            maxAttempts: $this->maxAttempts,
+            authSchemePreference: $this->authSchemePreference,
+            plugins: $this->plugins->add($plugin)
         );
     }
 
@@ -147,10 +204,10 @@ final readonly class RequestOverrideConfig
     public function withPlugins(PluginInterface ...$plugins): self
     {
         return new self(
-            $this->transportOverrides,
-            $this->maxAttempts,
-            $this->authSchemePreference,
-            $this->plugins->merge(new PluginCollection(...$plugins))
+            transport: $this->transportOverrides,
+            maxAttempts: $this->maxAttempts,
+            authSchemePreference: $this->authSchemePreference,
+            plugins: $this->plugins->merge(new PluginCollection(...$plugins))
         );
     }
 
@@ -203,29 +260,32 @@ final readonly class RequestOverrideConfig
     }
 
     /** @return list<string> */
-    private static function authSchemePreference(mixed $value): array
+    private static function authSchemePreference(
+        mixed $value,
+        string $label = self::AUTH
+    ): array
     {
         if (!\is_array($value)
             || $value === []
             || !\array_is_list($value)
         ) {
             throw new \InvalidArgumentException(
-                self::AUTH
+                $label
                 . ' must be a non-empty list of auth scheme names.'
             );
         }
 
         $preference = [];
-        foreach ($value as $name) {
-            if (!\is_string($name) || $name === '') {
+        foreach ($value as $scheme) {
+            if (!\is_string($scheme) || $scheme === '') {
                 throw new \InvalidArgumentException(
-                    self::AUTH
+                    $label
                     . ' values must be non-empty strings.'
                 );
             }
 
-            if (!\in_array($name, $preference, true)) {
-                $preference[] = $name;
+            if (!\in_array($scheme, $preference, true)) {
+                $preference[] = $scheme;
             }
         }
 

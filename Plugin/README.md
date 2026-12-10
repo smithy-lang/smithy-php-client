@@ -195,7 +195,7 @@ Plugins can be applied to one operation through `RequestOverrideConfig`:
 ```php
 use Smithy\Client\RequestOverrideConfig;
 
-$overrides = RequestOverrideConfig::fromArray([])
+$overrides = (new RequestOverrideConfig())
     ->withPlugin(new AlternateProtocolPlugin());
 
 $client->getForecast($input, $overrides);

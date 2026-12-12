@@ -951,7 +951,8 @@ final readonly class Evaluator
     /**
      * Callers must gate on `\is_string()` - see {@see substring()} note.
      *
-     * @internal Shared with {@see StdFunctions}.
+     * @internal Shared with {@see StdFunctions} and
+     *     {@see \Smithy\Client\Interceptor\HostPrefixInterceptor}.
      */
     public static function isValidHostLabel(string $s, bool $allowDots): bool
     {

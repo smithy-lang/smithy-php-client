@@ -31,7 +31,8 @@ final class ModeledBehaviorPlugin extends AbstractPlugin
     {
         return [
             new RequestCompressionPlugin(),
-            new HttpChecksumPlugin()
+            new HttpChecksumPlugin(),
+            new HostPrefixPlugin()
         ];
     }
 }

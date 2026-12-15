@@ -34,6 +34,7 @@ use Smithy\Client\Waiter\{
 };
 use Smithy\Core\Model\SmithyModel;
 use Smithy\Core\Serde\{
+    Schema,
     SchemaConverter,
     SchemaTraitRegistry
 };
@@ -41,6 +42,7 @@ use Smithy\Core\Shape\Document\{
     DocumentInterface,
     StructDocument
 };
+use Smithy\Core\Shape\ShapeType;
 use Smithy\Http\Client\{
     CurlClient,
     HttpClientInterface,
@@ -257,7 +259,7 @@ class DynamicClient extends AbstractClient
      *
      * @throws \InvalidArgumentException When operation or overrides are invalid.
      * @throws \Smithy\Core\Shape\Exception\InvalidShapeValueException When input is invalid.
-     * @throws \LogicException When the operation uses unsupported streaming or
+     * @throws \LogicException When the operation uses an event stream or
      *                         returns an invalid output.
      * @throws \Smithy\Core\Shape\Exception\DocumentException When the service
      *                         returns a modeled error.
@@ -305,7 +307,7 @@ class DynamicClient extends AbstractClient
      * @return Paginator<StructDocument>
      * @throws \InvalidArgumentException When operation or overrides are invalid.
      * @throws \LogicException When the operation is not paginated or uses
-     *                         unsupported streaming.
+     *                         an unsupported event stream.
      */
     public function paginate(
         string $operationName,
@@ -340,7 +342,7 @@ class DynamicClient extends AbstractClient
      *         input is invalid.
      * @throws \Smithy\Client\Waiter\WaiterFailureException When waiting does
      *         not succeed.
-     * @throws \LogicException When the operation uses unsupported streaming.
+     * @throws \LogicException When the operation uses an unsupported event stream.
      */
     public function waitUntil(
         string $waiterName,
@@ -471,7 +473,7 @@ class DynamicClient extends AbstractClient
      * Reject dynamic operation features excluded from the preview.
      *
      * @return void
-     * @throws \LogicException When the operation has a streaming member.
+     * @throws \LogicException When the operation has an event stream member.
      */
     private function assertPreviewSupported(
         DynamicOperation $operation
@@ -479,13 +481,13 @@ class DynamicClient extends AbstractClient
     {
         $unsupported = [];
         $inputStream = $operation->getInputStreamMember();
-        if ($inputStream !== null) {
-            $unsupported[] = "input streaming member "
+        if ($inputStream !== null && self::isEventStream($inputStream)) {
+            $unsupported[] = "input event stream member "
                 . "'{$inputStream->memberName}'";
         }
         $outputStream = $operation->getOutputStreamMember();
-        if ($outputStream !== null) {
-            $unsupported[] = "output streaming member "
+        if ($outputStream !== null && self::isEventStream($outputStream)) {
+            $unsupported[] = "output event stream member "
                 . "'{$outputStream->memberName}'";
         }
         if ($unsupported === []) {
@@ -496,8 +498,15 @@ class DynamicClient extends AbstractClient
             "Dynamic operation {$operation->getId()} is outside the "
             . 'preview scope because it has '
             . \implode(' and ', $unsupported)
-            . '. Dynamic streaming blobs and event streams are not '
-            . 'supported.'
+            . '. Dynamic event streams are not supported.'
         );
+    }
+
+    /**
+     * Return whether a streaming member targets an event stream union.
+     */
+    private static function isEventStream(Schema $member): bool
+    {
+        return $member->resolveTarget()->type === ShapeType::Union->value;
     }
 }

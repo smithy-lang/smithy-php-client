@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Smithy\Client\Dynamic;
 
+use Psr\Http\Message\StreamInterface;
 use Smithy\Core\Serde\{
     Schema,
     SerializableStructInterface,
@@ -16,6 +17,7 @@ use Smithy\Core\Serde\{
 };
 use Smithy\Core\Shape\Document\{
     AbstractDocument,
+    BlobDocument,
     BlobValue,
     DocumentInterface,
     IncompatibleDocumentTypeException,
@@ -24,6 +26,7 @@ use Smithy\Core\Shape\Document\{
     UnionDocument
 };
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Http\Message\Stream;
 use Smithy\Core\Shape\Exception\InvalidShapeValueException;
 use Smithy\Core\Shape\{
     BigDecimal,
@@ -354,7 +357,7 @@ final class DocumentFactory
                 ShapeType::String_->value =>
                     $this->coerceString($value, $path),
                 ShapeType::Blob->value =>
-                    $this->coerceBlob($value, $path),
+                    $this->coerceBlob($schema, $value, $path),
                 ShapeType::Timestamp->value =>
                     $this->coerceTimestamp($value, $path),
                 ShapeType::Enum->value =>
@@ -942,16 +945,33 @@ final class DocumentFactory
     /**
      * Coerce a binary value.
      */
-    private function coerceBlob(mixed $value, string $path): string
+    private function coerceBlob(
+        Schema $schema,
+        mixed $value,
+        string $path
+    ): string|StreamInterface
     {
-        if ($value instanceof DocumentInterface) {
-            return $value->asBlob();
+        $streaming = $schema->hasTrait(Schema::T_STREAMING);
+        if ($value instanceof BlobDocument
+            && $value->bytes instanceof StreamInterface
+            && $streaming
+        ) {
+            return $value->bytes;
         }
-        if (!$value instanceof BlobValue) {
+        if ($streaming && $value instanceof StreamInterface) {
+            return $value;
+        }
+        if ($value instanceof DocumentInterface) {
+            $bytes = $value->asBlob();
+        } elseif ($value instanceof BlobValue
+            || ($streaming && \is_string($value))
+        ) {
+            $bytes = $value instanceof BlobValue ? $value->bytes : $value;
+        } else {
             throw $this->invalid($path, 'BlobValue', $value);
         }
 
-        return $value->bytes;
+        return $streaming ? Stream::create($bytes) : $bytes;
     }
 
     /**

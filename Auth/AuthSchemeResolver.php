@@ -12,6 +12,7 @@ namespace Smithy\Client\Auth;
 use Smithy\Auth\{
     AuthSchemeInterface,
     AuthSchemeOption,
+    NoAuthScheme,
     ResolvedAuthScheme
 };
 use Smithy\Client\AbstractClientConfig;
@@ -73,6 +74,9 @@ class AuthSchemeResolver implements AuthSchemeResolverInterface
     /**
      * Reconcile a resolved auth scheme with endpoint auth options.
      *
+     * A resolved no-auth scheme is returned unchanged, whatever auth
+     * schemes the endpoint lists, so no endpoint scheme signs the request.
+     *
      * @param list<EndpointAuthScheme> $endpointAuthSchemes
      * @param list<string> $preference Auth scheme names in preferred order.
      *
@@ -87,6 +91,9 @@ class AuthSchemeResolver implements AuthSchemeResolverInterface
     ): ResolvedAuthScheme
     {
         if ($endpointAuthSchemes === []) {
+            return $resolvedAuthScheme;
+        }
+        if ($resolvedAuthScheme->scheme->getSchemeId() === NoAuthScheme::ID) {
             return $resolvedAuthScheme;
         }
 

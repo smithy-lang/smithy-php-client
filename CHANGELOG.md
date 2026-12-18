@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-RC.10 - 2026-12-18
+
+### Features
+
+- The dynamic client supports `@streaming` blob members for input and output. `AbstractDocument::asStream()` returns the stream held by a `BlobDocument`.
+
+### Bug fixes
+
+- Keep a no-auth operation unsigned under endpoint auth.
+
 ## 0.1.0-RC.9 - 2026-12-12
 
 ### Features

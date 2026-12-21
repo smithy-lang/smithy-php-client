@@ -969,7 +969,7 @@ final readonly class Evaluator
         }
 
         return (bool) \preg_match(
-            '/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/',
+            '/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/D',
             $s
         );
     }
@@ -1097,7 +1097,8 @@ final readonly class Evaluator
             ) === false ? null : true;
         }
 
-        if (\filter_var($host, \FILTER_VALIDATE_IP) !== false) {
+        // An IPv6 address is only valid inside brackets, handled above.
+        if (\filter_var($host, \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV4) !== false) {
             return true;
         }
 

@@ -104,15 +104,6 @@ final readonly class Waiter
 
             $elapsedTime = self::monotonicTime() - $startTime;
 
-            if ($elapsedTime >= $maxWaitTime) {
-                throw new WaiterFailureException(
-                    "Waiter timed out after {$attempts} attempts.",
-                    $attempts,
-                    $elapsedTime,
-                    $attempt->error
-                );
-            }
-
             $acceptor = $this->resolveAcceptor(
                 $attempt,
                 $attempts,
@@ -153,6 +144,17 @@ final readonly class Waiter
 
                 throw new WaiterFailureException(
                     $message,
+                    $attempts,
+                    $elapsedTime,
+                    $attempt->error
+                );
+            }
+
+            // Only a retry state times out, so the final poll that the
+            // backoff schedules at the deadline still reports its state.
+            if ($elapsedTime >= $maxWaitTime) {
+                throw new WaiterFailureException(
+                    "Waiter timed out after {$attempts} attempts.",
                     $attempts,
                     $elapsedTime,
                     $attempt->error

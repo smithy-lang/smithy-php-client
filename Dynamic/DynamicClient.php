@@ -23,7 +23,11 @@ use Smithy\Client\Endpoint\{
     EndpointResolverInterface
 };
 use Smithy\Client\Interceptor\InterceptorChain;
-use Smithy\Client\Pagination\Paginator;
+use Smithy\Client\Pagination\{
+    PaginationSchemaExtension,
+    PaginationSchemaExtensionProvider,
+    Paginator
+};
 use Smithy\Client\Plugin\PluginCollection;
 use Smithy\Client\Protocol\ProtocolResolverInterface;
 use Smithy\Client\Retry\RetryStrategyInterface;
@@ -301,6 +305,9 @@ class DynamicClient extends AbstractClient
     /**
      * Create a paginator for a modeled operation by name.
      *
+     * Operations that model both items and a page size return an
+     * {@see \Smithy\Client\Pagination\ItemPaginator}.
+     *
      * @param array<string, mixed>|DocumentInterface|null $input
      * @param array<string, mixed> $overrides
      *
@@ -320,11 +327,25 @@ class DynamicClient extends AbstractClient
         $requestOverrides = $overrides === []
             ? null
             : RequestOverrideConfig::fromArray($overrides);
-        $paginator = $this->createPaginator(
-            $operation,
-            $operation->createInputFromValue($input),
-            StructDocument::class
+        $paginationInput = $operation->createInputFromValue($input);
+        $pagination = $operation->getSchema()->getExtension(
+            PaginationSchemaExtensionProvider::key()
         );
+        $paginator = $pagination instanceof PaginationSchemaExtension
+            && $pagination->items !== null
+            && $pagination->items !== ''
+            && $pagination->pageSize !== null
+            && $pagination->pageSize !== ''
+                ? $this->createItemPaginator(
+                    $operation,
+                    $paginationInput,
+                    StructDocument::class
+                )
+                : $this->createPaginator(
+                    $operation,
+                    $paginationInput,
+                    StructDocument::class
+                );
 
         return $requestOverrides === null
             ? $paginator

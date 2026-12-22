@@ -13,6 +13,7 @@ use Smithy\Client\Interceptor\{
     CallContext,
     InputContext
 };
+use Smithy\Client\Pagination\ItemPaginator;
 use Smithy\Client\Pagination\Paginator;
 use Smithy\Client\Plugin\{
     ModeledBehaviorPlugin,
@@ -152,6 +153,28 @@ abstract class AbstractClient implements ClientInterface
     ): Paginator
     {
         return new Paginator($this, $operation, $input, $outputClass);
+    }
+
+    /**
+     * Create a paginator that supports a total item limit, bound to this
+     * client.
+     *
+     * @template TOutput of SerializableStructInterface
+     *
+     * @param class-string<TOutput> $outputClass Output class of `$operation`.
+     *        Every page must be an instance of it.
+     *
+     * @return ItemPaginator<TOutput>
+     * @throws \LogicException If the operation models no items or no page
+     *                         size.
+     */
+    protected function createItemPaginator(
+        OperationInterface $operation,
+        SerializableStructInterface $input,
+        string $outputClass = SerializableStructInterface::class
+    ): ItemPaginator
+    {
+        return new ItemPaginator($this, $operation, $input, $outputClass);
     }
 
     /**

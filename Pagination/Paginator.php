@@ -23,14 +23,15 @@ use Smithy\Core\Shape\OperationInterface;
  * @template TOutput of SerializableStructInterface
  * @implements \IteratorAggregate<int, TOutput>
  */
-final class Paginator implements \IteratorAggregate
+class Paginator implements \IteratorAggregate
 {
     /** @var list<Schema> */
     private readonly array $outputTokenPath;
     /** @var list<Schema> */
     private readonly array $itemsPath;
     private readonly PaginationInput $input;
-    private ?int $maxItems = null;
+    /** Total item limit applied by {@see ItemPaginator::withMaxItems()}. */
+    protected ?int $maxItems = null;
     private ?RequestOverrideConfig $requestOverrides = null;
     private bool $stopOnSameToken = true;
 
@@ -82,21 +83,13 @@ final class Paginator implements \IteratorAggregate
     }
 
     /**
-     * Create a copy limited to a total number of modeled items.
+     * Require modeled item and page-size members for max-items support.
      *
-     * @throws \InvalidArgumentException If `$maxItems` is not positive.
-     * @throws \LogicException If the operation does not model item and
-     *                         page-size members.
-     * @return self<TOutput>
+     * @throws \LogicException If the operation models no items or no page
+     *                         size.
      */
-    public function withMaxItems(int $maxItems): self
+    protected function requireItemsAndPageSize(): void
     {
-        if ($maxItems < 1) {
-            throw new \InvalidArgumentException(
-                'Paginator max items must be greater than zero.'
-            );
-        }
-
         if ($this->itemsPath === []) {
             throw new \LogicException(
                 "Operation {$this->operation->getId()} does not model "
@@ -110,21 +103,16 @@ final class Paginator implements \IteratorAggregate
                 . 'a pagination page size.'
             );
         }
-
-        $copy = clone $this;
-        $copy->maxItems = $maxItems;
-
-        return $copy;
     }
 
     /**
      * Create a copy that applies request overrides to every page request.
      *
-     * @return self<TOutput>
+     * @return static
      */
     public function withRequestOverrides(
         RequestOverrideConfig $overrides
-    ): self
+    ): static
     {
         $copy = clone $this;
         $copy->requestOverrides = $overrides;
@@ -140,9 +128,9 @@ final class Paginator implements \IteratorAggregate
      * sent with its request. When false, iteration continues until the
      * token is empty or the max items limit is reached. Defaults to true.
      *
-     * @return self<TOutput>
+     * @return static
      */
-    public function withStopOnSameToken(bool $stop): self
+    public function withStopOnSameToken(bool $stop): static
     {
         $copy = clone $this;
         $copy->stopOnSameToken = $stop;

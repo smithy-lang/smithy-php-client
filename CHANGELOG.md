@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-RC.12 - 2026-12-22
+
+### Breaking changes
+
+- withMaxItems() moves from Paginator to the new ItemPaginator, which generated clients return for operations that model both items and a page size. Paginator is now extensible.
+
+### Features
+
+- Add ItemPaginator and AbstractClient::createItemPaginator() so withMaxItems() is available only where the operation supports it.
+
 ## 0.1.0-RC.11 - 2026-12-21
 
 ### Bug fixes
